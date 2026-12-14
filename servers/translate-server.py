@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Local EN->TR translation server for the SubtitleTV runner.
+"""Local EN->SK translation server for the SubtitleTV runner.
 
 Runs on the Mac (LAN) with Argos Translate / CTranslate2. The TV sends one
 line at a time and gets the translation back in ~30-60 ms, so the cloud
@@ -13,7 +13,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import argostranslate.translate as translate
 
 # Warm up the model once so the first real request is fast.
-translate.translate("warmup", "en", "tr")
+translate.translate("warmup", "en", "sk")
 _lock = threading.Lock()
 
 
@@ -44,7 +44,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         text = (data.get("text") or "").strip()
         src = (data.get("source") or "en").lower()
-        tgt = (data.get("target") or "tr").lower()
+        tgt = (data.get("target") or "sk").lower()
         if not text:
             self._json({"tr": "", "ms": 0})
             return
