@@ -362,10 +362,6 @@ class Runner {
  static async Task TranslateLoop(){
   using(var http=new HttpClient()){
    http.Timeout=TimeSpan.FromSeconds(5);
-   string key="";
-   try{key=File.ReadAllText(Home+"/deepl-key").Trim();}catch{key="";}
-   if(key.Length>0)http.DefaultRequestHeaders.Add("Authorization","DeepL-Auth-Key "+key);
-
    while(true){
     string text;long version;var cfg=LoadConfig();
     lock(gate){
@@ -374,39 +370,38 @@ class Runner {
     }
     if(text==null){await Task.Delay(40);continue;}
     var timer=Stopwatch.StartNew();string tr;
-    string cacheKey=cfg.Target+"|"+text;
+    string cacheKey=cfg.Source+"|"+cfg.Target+"|"+cfg.Endpoint+"|"+text;
     try{
      if(!cache.TryGetValue(cacheKey,out tr)){
-      bool ok=false;
-      if(cfg.Endpoint.Length>0){
-       try{
-        string lbody=JsonSerializer.Serialize(new{text=text,source=cfg.Source,target=cfg.Target});
-        using(var response=await http.PostAsync(cfg.Endpoint,new StringContent(lbody,Encoding.UTF8,"application/json"))){
-         if(response.IsSuccessStatusCode){
-          using(var doc=JsonDocument.Parse(await response.Content.ReadAsStringAsync())){
-           JsonElement je;
-           if(doc.RootElement.TryGetProperty("tr",out je)&&je.ValueKind==JsonValueKind.String){
-            tr=je.GetString();
-            ok=!string.IsNullOrWhiteSpace(tr);
-           }
-          }
-         }
-        }
-       }catch(Exception le){ lastError="local_"+le.GetType().Name; }
-      }
-      if(!ok){
-       if(key.Length==0)throw new Exception("deepl_key_missing");
-       string body=JsonSerializer.Serialize(new{text=new[]{text},source_lang=cfg.Source,target_lang=cfg.Target});
-       using(var response=await http.PostAsync("https://api-free.deepl.com/v2/translate",new StringContent(body,Encoding.UTF8,"application/json"))){
-        if(!response.IsSuccessStatusCode){
-         lastError="translation_http_"+(int)response.StatusCode;
-         lock(gate){if(version==generation)current="";}
-         await Task.Delay(700);continue;
-        }
-        using(var doc=JsonDocument.Parse(await response.Content.ReadAsStringAsync()))
-         tr=doc.RootElement.GetProperty("translations")[0].GetProperty("text").GetString();
+      if(string.IsNullOrWhiteSpace(cfg.Endpoint))
+       throw new Exception("translate_endpoint_missing");
+
+      var payload=new Dictionary<string,object>();
+      // "q" is LibreTranslate's API field; "text" keeps compatibility
+      // with the repository's existing Argos HTTP server.
+      payload["q"]=text;
+      payload["text"]=text;
+      payload["source"]=cfg.Source.ToLowerInvariant();
+      payload["target"]=cfg.Target.ToLowerInvariant();
+      payload["format"]="text";
+      string body=JsonSerializer.Serialize(payload);
+      using(var response=await http.PostAsync(cfg.Endpoint,new StringContent(body,Encoding.UTF8,"application/json"))){
+       string responseBody=await response.Content.ReadAsStringAsync();
+       if(!response.IsSuccessStatusCode){
+        lastError="translation_http_"+(int)response.StatusCode;
+        throw new Exception("translate_http_"+(int)response.StatusCode);
+       }
+       using(var doc=JsonDocument.Parse(responseBody)){
+        JsonElement je;
+        if(doc.RootElement.TryGetProperty("translatedText",out je)&&je.ValueKind==JsonValueKind.String)
+         tr=je.GetString();
+        else if(doc.RootElement.TryGetProperty("tr",out je)&&je.ValueKind==JsonValueKind.String)
+         tr=je.GetString();
+        else
+         throw new Exception("translate_response_invalid");
        }
       }
+      if(string.IsNullOrWhiteSpace(tr))throw new Exception("translate_empty_response");
       if(cache.Count>300)cache.Clear();
       cache[cacheKey]=tr;
      }
