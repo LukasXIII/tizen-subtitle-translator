@@ -4,7 +4,7 @@
         id="http://subtitle.tv/pip-overlay"
         version="0.1.0"
         viewmodes="maximized">
-  <tizen:application id="SubtitlePiP.overlay" package="SubtitlePiP" required_version="5.0"/>
+  <tizen:application id="SubPiP0001.overlay" package="SubPiP0001" required_version="5.0"/>
   <content src="index.html"/>
   <feature name="http://tizen.org/feature/screen.size.all"/>
   <feature name="http://tizen.org/feature/tv.pip"/>
