@@ -27,7 +27,7 @@ class Runner {
   public double RX=0.208,RY=0.861,RW=0.583,RH=0.107;
   public int Threshold=155,MinConfidence=55,NeuralMinConfidence=70;
   public int Size=34,Bottom=1000; public double Opacity=1; public string Color="#FFFFFF";
-  public string Source="EN",Target="TR";
+  public string Source="EN",Target="SK";
   public string Endpoint="";
   public bool Fallback=true;
  }
