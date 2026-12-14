@@ -1,0 +1,57 @@
+name: PLATO PiP Probe unsigned WGT preview
+
+on:
+  push:
+    branches:
+      - rootless-pip-prototype
+    paths:
+      - "pip-probe/**"
+      - ".github/workflows/pip-probe-build-unsigned.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Validate source and create unsigned WGT archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+          import re
+
+          root = ET.parse("pip-probe/config.xml").getroot()
+          ns = {"tizen": "http://tizen.org/ns/widgets", "widget": "http://www.w3.org/ns/widgets"}
+          assert root.find("tizen:application", ns) is not None
+          assert root.find("widget:content", ns).attrib["src"] == "index.html"
+          assert [x.attrib["name"] for x in root.findall("tizen:privilege", ns)] == ["http://tizen.org/privilege/tv.window"]
+          html = Path("pip-probe/index.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script[^>]*>(.*?)</script>", html, re.I | re.S)
+          assert len(scripts) == 1
+          Path("/tmp/pip-probe.js").write_text(scripts[0], encoding="utf-8")
+          PY
+          node --check /tmp/pip-probe.js
+          mkdir -p dist
+          cd pip-probe
+          zip -X -9 -r ../dist/PLATO-PiP-Probe-0.1.1-UNSIGNED.wgt config.xml index.html
+          cd ..
+          unzip -t dist/PLATO-PiP-Probe-0.1.1-UNSIGNED.wgt
+          if unzip -Z1 dist/PLATO-PiP-Probe-0.1.1-UNSIGNED.wgt | grep -Eq '(^|/)(author-signature\.xml|signature1\.xml)$'; then
+            echo "Unexpected signature file in unsigned preview" >&2
+            exit 1
+          fi
+          echo "Created unsigned preview only. It is NOT installable on a Samsung TV until signed with a Samsung certificate profile."
+      - name: Upload unsigned preview
+        uses: actions/upload-artifact@ea8ba3cb5ce7f8e0b0c1fb8b6a7e3e1f3b2b7c8a
+        with:
+          name: PLATO-PiP-Probe-0.1.1-UNSIGNED
+          path: dist/PLATO-PiP-Probe-0.1.1-UNSIGNED.wgt
+          if-no-files-found: error
+          retention-days: 7
