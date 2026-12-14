@@ -1,0 +1,59 @@
+name: PLATO PiP Probe static validation
+
+on:
+  push:
+    branches:
+      - rootless-pip-prototype
+    paths:
+      - "pip-probe/**"
+      - ".github/workflows/pip-probe-static.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  static-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Validate Tizen manifest XML and permissions
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          path = Path("pip-probe/config.xml")
+          root = ET.parse(path).getroot()
+          ns = {
+              "tizen": "http://tizen.org/ns/widgets",
+          }
+          app = root.find("tizen:application", ns)
+          assert app is not None, "Missing tizen:application"
+          assert app.attrib.get("required_version") == "5.0"
+          privileges = [node.attrib["name"] for node in root.findall("tizen:privilege", ns)]
+          assert privileges == ["http://tizen.org/privilege/tv.window"], privileges
+          assert root.find("content").attrib.get("src") == "index.html"
+          assert root.find("access") is None, "Unexpected network access declaration"
+          print("Manifest XML OK; only tv.window privilege; no network access declaration.")
+          PY
+      - name: Validate JavaScript syntax
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          html = Path("pip-probe/index.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script[^>]*>(.*?)</script>", html, flags=re.I | re.S)
+          assert len(scripts) == 1, f"Expected one inline script, found {len(scripts)}"
+          Path("/tmp/pip-probe.js").write_text(scripts[0], encoding="utf-8")
+          print("Extracted inline JavaScript.")
+          PY
+          node --check /tmp/pip-probe.js
+      - name: Check rootless constraints and whitespace
+        run: |
+          ! grep -E '/run/|/opt/usr|PpiDump|libdisplay-capture|sudo|su -c' pip-probe/index.html
+          ! grep -q '<access' pip-probe/config.xml
+          git diff --check
+          echo "Rootless source checks OK."
