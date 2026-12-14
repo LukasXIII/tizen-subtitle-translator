@@ -13,7 +13,7 @@ A live subtitle translator for Tizen-based Samsung TVs. It reads the subtitles i
 1. Captures the HDMI input (`libdisplay-capture-api` / `ppicapture`).
 2. Finds and crops the subtitle region (row projection + text-band scoring).
 3. Runs OCR: **Tesseract 5.5** (fast) or an **MNN CRNN** neural model (more accurate).
-4. Translates: **DeepL** (cloud, best quality), **NLLB-200 600M** (local, balanced), or **Argos/OPUS-MT** (local, fastest).
+4. Translates through **LibreTranslate-compatible API** or the existing local **Argos/OPUS-MT** server.
 5. Draws the Slovak line over the game with an EFL notification window (`OverlayProbe`).
 6. The TV app (`SubtitleTV`) handles start/stop, region, style, and diagnostics.
 
@@ -55,7 +55,7 @@ flowchart LR
 | `overlay/` | EFL notification window (draws over the game) | TV (root) |
 | `probe/` | Single-frame capture test tool | TV |
 | `ocr-workers/` | `neural-worker` (MNN) and `ocr-worker` (Tesseract C API) sources | TV |
-| `servers/` | Local translation HTTP servers (Argos / NLLB) | Mac/PC |
+| `servers/` | Local translation HTTP servers (Argos) | Mac/PC |
 | `docs/` | Architecture, install, protocol, troubleshooting | — |
 | `scripts/` | Build, TV deploy, translation environment | Mac/PC |
 
@@ -109,7 +109,7 @@ The script:
 - starts the root helper with `systemd-run`,
 - writes `config.json` if missing.
 
-`deploy-tv.py` only moves **sources**; OCR binaries/models and `deepl-key` are installed separately (below).
+`deploy-tv.py` only moves **sources**; OCR binaries and models are installed separately (below).
 
 ### 4) OCR binaries and models
 
@@ -150,7 +150,7 @@ If `endpoint` is empty, translation fails explicitly; no paid service is called.
 
 ### 6) Open the app
 
-On the TV: **SubtitleTV** → check the region → **Start**. Play a game/cutscene; the Turkish band appears.
+On the TV: **SubtitleTV** → check the region → **Start**. Play a game/cutscene; the Slovak translation band appears.
 
 ## Configuration
 
@@ -177,12 +177,12 @@ Details: [`docs/CONFIG.md`](docs/CONFIG.md).
 | Backend | Latency (TV→) | Quality | Notes |
 |---|---|---|---|
 | **Argos / OPUS-MT** | ~30–50 ms | Low | Fastest; literal |
-| **NLLB-200 600M int8** | ~100–165 ms | Good | Balanced; CTranslate2 on a Mac |
+| **LibreTranslate** | instance-dependent | Instance-dependent | API availability and rate limits depend on the host |
 | **LibreTranslate** | instance-dependent | Instance-dependent | Free instance or self-hosted; availability varies |
 
 End-to-end latency must be measured on the selected LibreTranslate instance; local Argos is available as a LAN alternative. OCR and capture contribute additional delay.
 
-> The NLLB-200 model is licensed **CC-BY-NC 4.0** (non-commercial). Check the licence for commercial use.
+
 
 Details: [`docs/TRANSLATION.md`](docs/TRANSLATION.md).
 
@@ -215,8 +215,8 @@ Details: [`docs/CAPTURE.md`](docs/CAPTURE.md).
 | `r=-1`, `TZCAPTURE_ACCESS_DENIED` | Runner not started with `exec -a /usr/bin/tzcapturesample`; check the helper's `StartPipeline` |
 | Black band but no text | Overlay is showing an empty scene; OCR text is empty or below confidence |
 | `neural_IOException` | Neural worker crashed; the runner restarts it; check RAM/CPU |
-| `local_*` | Local translation server is down; DeepL fallback is used |
-| `translation_http_429/456` | DeepL rate limit/quota; switch to the local endpoint |
+| `translation_http_*` | Translation API returned an HTTP error; check endpoint, key, and host limits |
+
 | No app on the TV | WGT not signed / wrong TV; install with Apps2Samsung |
 | Helper won't start | Vetro agent not connected; check `http://TV_IP:8099/status` |
 | Wrong region | App → **Source region**; or `config.json` → `region` |
@@ -229,7 +229,7 @@ Details: [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md).
 
 - The helper binds `127.0.0.1:18765`; no authentication.
 - Vetro's dashboard (`:8099`) and `/exec` run **unauthenticated root commands**. Do not expose the TV to untrusted networks.
-- The DeepL key lives on the TV at `/opt/usr/subtitle-ocr/deepl-key` (mode 600); never commit it.
+- If an API key is required, store it only in the TV's local config; never commit it.
 - The capture whitelist bypass is for your own device only.
 - Root affects the TV warranty and update security.
 
@@ -244,7 +244,7 @@ runner/              Capture + OCR + translation + overlay (C#)
 overlay/             EFL overlay (C#)
 probe/               Single-frame capture test (C#)
 ocr-workers/         neural-worker.cpp, ocr-worker.cpp
-servers/             translate-server.py (Argos), nllb-server.py (NLLB)
+servers/             translate-server.py (Argos)
 scripts/             build-wgt.sh, deploy-tv.py, install-translation.sh
 docs/                architecture, install, protocol, OCR, translation, security
 config.example.json
@@ -255,7 +255,7 @@ config.example.json
 - .NET projects: `dotnet build -c Release` (netcoreapp3.1).
 - WGT: `bash scripts/build-wgt.sh`.
 - OCR workers: ARM toolchain + MNN/Tesseract; [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md).
-- Local translation: `scripts/install-translation.sh`; NLLB conversion in `docs/TRANSLATION.md`.
+- Local Argos translation: `scripts/install-translation.sh`.
 - Logs: TV `/tmp/subtitle-probe/runner.log`; helper `/tmp/subtitle-helper.log`.
 
 ## Credits
@@ -266,7 +266,7 @@ config.example.json
 - [MNN](https://github.com/alibaba/MNN) — neural OCR runtime.
 - [Tesseract](https://github.com/tesseract-ocr/tesseract) — OCR engine.
 - [Argos Translate](https://github.com/argosopentech/argos-translate) / [OPUS-MT](https://github.com/Helsinki-NLP/OPUS-MT) — local translation.
-- [NLLB-200](https://github.com/facebookresearch/fairseq/tree/nllb) — local translation model.
+- [LibreTranslate](https://github.com/LibreTranslate/LibreTranslate) — open-source translation API.
 - LibreTranslate — open-source translation API.
 
 ## License
