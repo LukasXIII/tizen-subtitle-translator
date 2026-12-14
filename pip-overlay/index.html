@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="sk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Subtitle PiP Overlay Test</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="hud">
+    <header>
+      <strong>Subtitle PiP Overlay – test</strong>
+      <span id="status" role="status">Pripravené. HDMI zatiaľ nie je zobrazené.</span>
+    </header>
+    <section id="subtitle" aria-label="Ukážka titulkov">
+      <p class="original">This is the original subtitle.</p>
+      <p class="translated">Toto je slovenský preklad.</p>
+    </section>
+    <footer>
+      <button id="start">Zobraziť HDMI + testovací text</button>
+      <button id="stop">Skryť HDMI</button>
+      <small>Testovacia aplikácia. Bez rootu, OCR a zachytávania obrazu.</small>
+    </footer>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
