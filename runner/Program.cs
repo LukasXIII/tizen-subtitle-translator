@@ -29,6 +29,7 @@ class Runner {
   public int Size=34,Bottom=1000; public double Opacity=1; public string Color="#FFFFFF";
   public string Source="EN",Target="SK";
   public string Endpoint="";
+  public string ApiKey="";
   public bool Fallback=true;
  }
 
@@ -51,7 +52,7 @@ class Runner {
      string col=GetS(e,"color",c.Color); if(Regex.IsMatch(col,"^#[0-9A-Fa-f]{6}$"))c.Color=col.ToUpperInvariant();
     }
     if(r.TryGetProperty("translate",out e)){
-     c.Source=GetS(e,"source",c.Source);c.Target=GetS(e,"target",c.Target);c.Endpoint=GetS(e,"endpoint",c.Endpoint);
+     c.Source=GetS(e,"source",c.Source);c.Target=GetS(e,"target",c.Target);c.Endpoint=GetS(e,"endpoint",c.Endpoint);c.ApiKey=GetS(e,"api_key","");
     }
    }
   }catch{}
@@ -384,6 +385,7 @@ class Runner {
       payload["source"]=cfg.Source.ToLowerInvariant();
       payload["target"]=cfg.Target.ToLowerInvariant();
       payload["format"]="text";
+      if(!string.IsNullOrWhiteSpace(cfg.ApiKey))payload["api_key"]=cfg.ApiKey;
       string body=JsonSerializer.Serialize(payload);
       using(var response=await http.PostAsync(cfg.Endpoint,new StringContent(body,Encoding.UTF8,"application/json"))){
        string responseBody=await response.Content.ReadAsStringAsync();
