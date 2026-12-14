@@ -28,14 +28,15 @@ jobs:
           root = ET.parse(path).getroot()
           ns = {
               "tizen": "http://tizen.org/ns/widgets",
+              "widget": "http://www.w3.org/ns/widgets",
           }
           app = root.find("tizen:application", ns)
           assert app is not None, "Missing tizen:application"
           assert app.attrib.get("required_version") == "5.0"
           privileges = [node.attrib["name"] for node in root.findall("tizen:privilege", ns)]
           assert privileges == ["http://tizen.org/privilege/tv.window"], privileges
-          assert root.find("content").attrib.get("src") == "index.html"
-          assert root.find("access") is None, "Unexpected network access declaration"
+          assert root.find("widget:content", ns).attrib.get("src") == "index.html"
+          assert root.find("widget:access", ns) is None, "Unexpected network access declaration"
           print("Manifest XML OK; only tv.window privilege; no network access declaration.")
           PY
       - name: Validate JavaScript syntax
