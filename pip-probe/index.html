@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="sk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PLATO PiP Probe</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { width:100%; height:100%; margin:0; overflow:hidden; background:transparent; color:#fff; font-family:Arial,sans-serif; }
+    #panel { position:absolute; top:4%; left:3%; width:42%; max-width:760px; padding:24px; border:1px solid #65d9ff; border-radius:14px; background:rgba(5,12,24,.92); }
+    h1 { margin:0 0 10px; font-size:30px; }
+    p { font-size:18px; line-height:1.4; }
+    button { margin:8px 8px 0 0; padding:13px 18px; font-size:18px; color:#06111d; background:#65d9ff; border:0; border-radius:8px; }
+    #status { min-height:48px; color:#a8e9ff; overflow-wrap:anywhere; }
+    #subtitle { position:absolute; left:8%; right:8%; bottom:6%; padding:14px 22px; text-align:center; font-size:34px; line-height:1.25; color:white; background:rgba(0,0,0,.72); text-shadow:0 2px 3px #000; border-radius:8px; display:none; }
+    #controls { position:absolute; left:3%; bottom:2%; font-size:13px; color:rgba(255,255,255,.7); }
+  </style>
+</head>
+<body>
+  <section id="panel">
+    <h1>PLATO — HDMI PiP test</h1>
+    <p>Root-free test. The app tries to place the connected HDMI source behind this HTML page.</p>
+    <button id="start">Spustiť HDMI test</button>
+    <button id="subtitleToggle">Zobraziť titulok</button>
+    <button id="stop">Skryť HDMI</button>
+    <p id="status">Pripravené. Stlač „Spustiť HDMI test“.</p>
+  </section>
+  <div id="subtitle">This is a test subtitle — Toto je skúšobný slovenský titulok.</div>
+  <div id="controls">PLATO PiP Probe · bez rootu · iba diagnostika</div>
+  <script>
+    (function () {
+      var status = document.getElementById('status');
+      var subtitle = document.getElementById('subtitle');
+      function report(message) { status.textContent = message; }
+
+      function showVideoBehindPage() {
+        try {
+          if (!window.tizen || !tizen.tvwindow || !tizen.systeminfo) {
+            report('CHYBA: TVWindow/SystemInfo API nie je dostupné.');
+            return;
+          }
+          tizen.systeminfo.getPropertyValue('VIDEOSOURCE', function (info) {
+            var sources = (info && info.connected) ? info.connected : [];
+            var hdmi = sources.filter(function (source) {
+              return String(source.type).toUpperCase() === 'HDMI';
+            });
+            if (!hdmi.length) {
+              report('Nenašiel sa žiadny pripojený HDMI vstup. Skontroluj PS5 a HDMI kábel.');
+              return;
+            }
+            var source = hdmi[0];
+            report('Nájdené HDMI ' + source.number + '. Nastavujem zdroj…');
+            tizen.tvwindow.setSource(source, function () {
+              report('HDMI ' + source.number + ' nastavené. Zobrazujem obraz…');
+              tizen.tvwindow.show(function () {
+                report('ÚSPECH: HDMI video okno je zobrazené za HTML stránkou. Otestuj obraz, HDR a odozvu.');
+              }, function (error) {
+                report('SHOW ERROR: ' + error.name + ' — ' + error.message);
+              }, ['0px','0px','100%','100%'], 'MAIN', 'BEHIND');
+            }, function (error) {
+              report('SOURCE ERROR: ' + error.name + ' — ' + error.message);
+            }, 'MAIN');
+          }, function (error) {
+            report('VIDEOSOURCE ERROR: ' + error.name + ' — ' + error.message);
+          });
+        } catch (error) {
+          report('API ERROR: ' + error.name + ' — ' + error.message);
+        }
+      }
+
+      document.getElementById('start').addEventListener('click', showVideoBehindPage);
+      document.getElementById('subtitleToggle').addEventListener('click', function () {
+        subtitle.style.display = subtitle.style.display === 'block' ? 'none' : 'block';
+      });
+      document.getElementById('stop').addEventListener('click', function () {
+        try {
+          tizen.tvwindow.hide(function () {
+            report('HDMI video okno skryté.');
+          }, function (error) {
+            report('HIDE ERROR: ' + error.name + ' — ' + error.message);
+          }, 'MAIN');
+        } catch (error) {
+          report('HIDE API ERROR: ' + error.name + ' — ' + error.message);
+        }
+      });
+      document.addEventListener('keydown', function (event) {
+        if (event.keyCode === 10009) {
+          try { tizen.tvwindow.hide(function(){}, function(){}, 'MAIN'); } catch (ignore) {}
+        }
+      });
+    }());
+  </script>
+</body>
+</html>
