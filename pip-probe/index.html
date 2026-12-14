@@ -39,6 +39,11 @@
             report('CHYBA: TVWindow/SystemInfo API nie je dostupné.');
             return;
           }
+          var pipSupported = tizen.systeminfo.getCapability('http://tizen.org/feature/tv.pip');
+          if (pipSupported !== true) {
+            report('Tento televízor nehlási podporu TVWindow/PiP API. Test sa zastavuje.');
+            return;
+          }
           tizen.systeminfo.getPropertyValue('VIDEOSOURCE', function (info) {
             var sources = (info && info.connected) ? info.connected : [];
             var hdmi = sources.filter(function (source) {
@@ -68,6 +73,11 @@
         }
       }
 
+      document.addEventListener('visibilitychange', function () {
+        if (document.hidden) {
+          report('Aplikácia prešla do pozadia. TV môže pri prepnutí zdroja ukončiť jej zobrazenie.');
+        }
+      });
       document.getElementById('start').addEventListener('click', showVideoBehindPage);
       document.getElementById('subtitleToggle').addEventListener('click', function () {
         subtitle.style.display = subtitle.style.display === 'block' ? 'none' : 'block';
