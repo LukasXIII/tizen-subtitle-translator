@@ -7,10 +7,11 @@
   <style>
     * { box-sizing: border-box; }
     html, body { width:100%; height:100%; margin:0; overflow:hidden; background:transparent; color:#fff; font-family:Arial,sans-serif; }
-    #panel { position:absolute; top:4%; left:3%; width:42%; max-width:760px; padding:24px; border:1px solid #65d9ff; border-radius:14px; background:rgba(5,12,24,.92); }
+    #panel { position:absolute; top:4%; left:3%; width:48%; max-width:820px; padding:24px; border:1px solid #65d9ff; border-radius:14px; background:rgba(5,12,24,.94); }
     h1 { margin:0 0 10px; font-size:30px; }
     p { font-size:18px; line-height:1.4; }
-    button { margin:8px 8px 0 0; padding:13px 18px; font-size:18px; color:#06111d; background:#65d9ff; border:0; border-radius:8px; }
+    button, select { margin:8px 8px 0 0; padding:13px 18px; font-size:18px; color:#06111d; background:#65d9ff; border:0; border-radius:8px; }
+    button:disabled, select:disabled { opacity:.5; }
     #status { min-height:48px; color:#a8e9ff; overflow-wrap:anywhere; }
     #subtitle { position:absolute; left:8%; right:8%; bottom:6%; padding:14px 22px; text-align:center; font-size:34px; line-height:1.25; color:white; background:rgba(0,0,0,.72); text-shadow:0 2px 3px #000; border-radius:8px; display:none; }
     #controls { position:absolute; left:3%; bottom:2%; font-size:13px; color:rgba(255,255,255,.7); }
@@ -19,11 +20,16 @@
 <body>
   <section id="panel">
     <h1>PLATO — HDMI PiP test</h1>
-    <p>Root-free test. The app tries to place the connected HDMI source behind this HTML page.</p>
-    <button id="start">Spustiť HDMI test</button>
-    <button id="subtitleToggle">Zobraziť titulok</button>
-    <button id="stop">Skryť HDMI</button>
-    <p id="status">Pripravené. Stlač „Spustiť HDMI test“.</p>
+    <p>Bez rootu. Vyber konkrétny HDMI vstup. Pred prepnutím sa aplikácia pokúsi uložiť pôvodný zdroj.</p>
+    <label for="sourceSelect">HDMI vstup:</label>
+    <select id="sourceSelect" disabled><option>Načítavam vstupy…</option></select>
+    <div>
+      <button id="refresh">Načítať HDMI</button>
+      <button id="start" disabled>Spustiť HDMI test</button>
+      <button id="subtitleToggle">Zobraziť titulok</button>
+      <button id="stop" disabled>Obnoviť pôvodný obraz</button>
+    </div>
+    <p id="status">Pripravené. Najskôr načítaj HDMI vstupy.</p>
   </section>
   <div id="subtitle">This is a test subtitle — Toto je skúšobný slovenský titulok.</div>
   <div id="controls">PLATO PiP Probe · bez rootu · iba diagnostika</div>
@@ -31,73 +37,166 @@
     (function () {
       var status = document.getElementById('status');
       var subtitle = document.getElementById('subtitle');
-      function report(message) { status.textContent = message; }
+      var sourceSelect = document.getElementById('sourceSelect');
+      var startButton = document.getElementById('start');
+      var stopButton = document.getElementById('stop');
+      var hdmiSources = [];
+      var originalSource = null;
+      var testActive = false;
+      var busy = false;
 
-      function showVideoBehindPage() {
+      function report(message) { status.textContent = message; }
+      function setBusy(value) {
+        busy = value;
+        document.getElementById('refresh').disabled = value || testActive;
+        sourceSelect.disabled = value || testActive || hdmiSources.length === 0;
+        startButton.disabled = value || testActive || hdmiSources.length === 0;
+        stopButton.disabled = value || !testActive;
+      }
+      function errorText(error) {
+        return error ? (error.name || 'Error') + ' — ' + (error.message || 'bez detailu') : 'Neznáma chyba';
+      }
+
+      function loadSources() {
         try {
           if (!window.tizen || !tizen.tvwindow || !tizen.systeminfo) {
             report('CHYBA: TVWindow/SystemInfo API nie je dostupné.');
             return;
           }
-          var pipSupported = tizen.systeminfo.getCapability('http://tizen.org/feature/tv.pip');
-          if (pipSupported !== true) {
-            report('Tento televízor nehlási podporu TVWindow/PiP API. Test sa zastavuje.');
+          if (tizen.systeminfo.getCapability('http://tizen.org/feature/tv.pip') !== true) {
+            report('TV nehlási podporu TVWindow/PiP API. Test sa zastavuje.');
             return;
           }
+          setBusy(true);
           tizen.systeminfo.getPropertyValue('VIDEOSOURCE', function (info) {
-            var sources = (info && info.connected) ? info.connected : [];
-            var hdmi = sources.filter(function (source) {
+            hdmiSources = ((info && info.connected) ? info.connected : []).filter(function (source) {
               return String(source.type).toUpperCase() === 'HDMI';
             });
-            if (!hdmi.length) {
-              report('Nenašiel sa žiadny pripojený HDMI vstup. Skontroluj PS5 a HDMI kábel.');
+            sourceSelect.innerHTML = '';
+            if (!hdmiSources.length) {
+              sourceSelect.add(new Option('Nenašiel sa pripojený HDMI vstup', ''));
+              report('Nenašiel sa pripojený HDMI vstup. Zapni PS5 a skontroluj kábel.');
+              setBusy(false);
               return;
             }
-            var source = hdmi[0];
-            report('Nájdené HDMI ' + source.number + '. Nastavujem zdroj…');
-            tizen.tvwindow.setSource(source, function () {
-              report('HDMI ' + source.number + ' nastavené. Zobrazujem obraz…');
-              tizen.tvwindow.show(function () {
-                report('ÚSPECH: HDMI video okno je zobrazené za HTML stránkou. Otestuj obraz, HDR a odozvu.');
-              }, function (error) {
-                report('SHOW ERROR: ' + error.name + ' — ' + error.message);
-              }, ['0px','0px','100%','100%'], 'MAIN', 'BEHIND');
-            }, function (error) {
-              report('SOURCE ERROR: ' + error.name + ' — ' + error.message);
-            }, 'MAIN');
+            hdmiSources.forEach(function (source, index) {
+              sourceSelect.add(new Option('HDMI ' + source.number, String(index)));
+            });
+            report('Načítaných HDMI vstupov: ' + hdmiSources.length + '. Vyber vstup pripojený k PS5.');
+            setBusy(false);
           }, function (error) {
-            report('VIDEOSOURCE ERROR: ' + error.name + ' — ' + error.message);
+            report('VIDEOSOURCE ERROR: ' + errorText(error));
+            setBusy(false);
           });
         } catch (error) {
-          report('API ERROR: ' + error.name + ' — ' + error.message);
+          report('API ERROR: ' + errorText(error));
+          setBusy(false);
         }
       }
 
-      document.addEventListener('visibilitychange', function () {
-        if (document.hidden) {
-          report('Aplikácia prešla do pozadia. TV môže pri prepnutí zdroja ukončiť jej zobrazenie.');
+      function restoreOriginal(done) {
+        if (!testActive || !originalSource) {
+          report('Nie je aktívny testovací zdroj. Pôvodný vstup nebol zmenený.');
+          testActive = false;
+          originalSource = null;
+          setBusy(false);
+          if (done) done();
+          return;
         }
-      });
-      document.getElementById('start').addEventListener('click', showVideoBehindPage);
+        setBusy(true);
+        try {
+          tizen.tvwindow.hide(function () {
+            try {
+              tizen.tvwindow.setSource(originalSource, function () {
+                testActive = false;
+                originalSource = null;
+                subtitle.style.display = 'none';
+                report('Pôvodný zdroj TV bol obnovený.');
+                setBusy(false);
+                if (done) done();
+              }, function (error) {
+                report('Obrazové okno je skryté, ale obnovenie pôvodného zdroja zlyhalo: ' + errorText(error) + '. Prepnite vstup ručne ovládačom.');
+                setBusy(false);
+              }, 'MAIN');
+            } catch (error) {
+              report('Obrazové okno je skryté, ale obnovenie zdroja zlyhalo: ' + errorText(error) + '. Prepnite vstup ručne ovládačom.');
+              setBusy(false);
+            }
+          }, function (error) {
+            report('Skrytie HDMI okna zlyhalo: ' + errorText(error) + '. Pôvodný zdroj sa nepodarilo bezpečne obnoviť; použite ovládač.');
+            setBusy(false);
+          }, 'MAIN');
+        } catch (error) {
+          report('Obnovenie zlyhalo: ' + errorText(error) + '. Prepnite vstup ručne ovládačom.');
+          setBusy(false);
+        }
+      }
+
+      function startTest() {
+        if (busy || testActive || !hdmiSources.length) return;
+        try {
+          if (!window.tizen || !tizen.tvwindow || !tizen.systeminfo) {
+            report('CHYBA: TVWindow/SystemInfo API nie je dostupné.');
+            return;
+          }
+          var selected = hdmiSources[Number(sourceSelect.value)];
+          if (!selected) {
+            report('Najskôr vyber platný HDMI vstup.');
+            return;
+          }
+
+          // Fail closed: never change MAIN unless the current source was read successfully.
+          originalSource = tizen.tvwindow.getSource('MAIN');
+          if (!originalSource || !originalSource.type) {
+            originalSource = null;
+            report('Nepodarilo sa bezpečne zistiť pôvodný zdroj. Nič nemením.');
+            return;
+          }
+
+          setBusy(true);
+          report('Pôvodný zdroj (' + originalSource.type + ') uložený. Nastavujem HDMI ' + selected.number + '…');
+          tizen.tvwindow.setSource(selected, function () {
+            testActive = true;
+            tizen.tvwindow.show(function () {
+              report('HDMI ' + selected.number + ' zobrazené. Teraz môžeš skúsiť skúšobný titulok. Obnovenie vráti pôvodný zdroj.');
+              setBusy(false);
+            }, function (error) {
+              report('Zobrazenie PiP zlyhalo: ' + errorText(error) + '. Pokúšam sa obnoviť pôvodný zdroj.');
+              testActive = true;
+              restoreOriginal();
+            }, ['0px','0px','100%','100%'], 'MAIN', 'BEHIND');
+          }, function (error) {
+            report('Prepnutie zdroja zlyhalo: ' + errorText(error) + '. Pokúšam sa obnoviť pôvodný zdroj.');
+            testActive = true;
+            restoreOriginal();
+          }, 'MAIN');
+        } catch (error) {
+          report('API ERROR: ' + errorText(error) + '. Ak sa obraz zmenil, použi obnovenie alebo ovládač.');
+          if (originalSource) {
+            testActive = true;
+            restoreOriginal();
+          }
+        }
+      }
+
+      document.getElementById('refresh').addEventListener('click', loadSources);
+      startButton.addEventListener('click', startTest);
       document.getElementById('subtitleToggle').addEventListener('click', function () {
         subtitle.style.display = subtitle.style.display === 'block' ? 'none' : 'block';
       });
-      document.getElementById('stop').addEventListener('click', function () {
-        try {
-          tizen.tvwindow.hide(function () {
-            report('HDMI video okno skryté.');
-          }, function (error) {
-            report('HIDE ERROR: ' + error.name + ' — ' + error.message);
-          }, 'MAIN');
-        } catch (error) {
-          report('HIDE API ERROR: ' + error.name + ' — ' + error.message);
-        }
+      stopButton.addEventListener('click', function () { restoreOriginal(); });
+
+      document.addEventListener('visibilitychange', function () {
+        if (document.hidden && testActive) restoreOriginal();
+      });
+      window.addEventListener('pagehide', function () {
+        if (testActive) restoreOriginal();
       });
       document.addEventListener('keydown', function (event) {
-        if (event.keyCode === 10009) {
-          try { tizen.tvwindow.hide(function(){}, function(){}, 'MAIN'); } catch (ignore) {}
-        }
+        if (event.keyCode === 10009 && testActive) restoreOriginal();
       });
+
+      loadSources();
     }());
   </script>
 </body>
