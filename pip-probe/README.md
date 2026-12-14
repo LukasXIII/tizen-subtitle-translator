@@ -15,17 +15,18 @@ This is an isolated proof-of-concept for the root-free path. It does not modify 
 - It does not capture pixels, run OCR, or translate live subtitles.
 - It does not use root, shell commands, private libraries, mounts, or system-file changes.
 - A successful API callback does not prove that the TV preserves HDR, 4K, 120 Hz, VRR, HDCP, ALLM, audio passthrough, or original gaming latency.
-- PiP and HTML overlay behaviour must be tested on the exact QE55QN85A firmware. If the device rejects the API or restricts HDMI, stop; do not try root or private API workarounds.
+- Samsung's PiP overlay guide says PiP overlays are supported on Samsung TVs since 2016. The exact QE55QN85A firmware and HDMI source still need a real-device test. If the device rejects the API or restricts HDMI, stop; do not try root or private API workarounds.
 
 ## Test sequence on the TV
 
-1. Keep the PS5 connected to the same HDMI port and turn it on.
-2. Launch this test app on the TV.
-3. Select **Spustiť HDMI test**.
-4. If the PS5 picture appears, select **Zobraziť titulok**.
-5. Check whether the image is full-screen and whether the subtitle is drawn above it.
-6. Check PS5 video information: resolution, HDR status, refresh rate, VRR and ALLM. Compare with the normal HDMI input before the test.
-7. Test a game only after confirming the picture returns normally. Use **Skryť HDMI** or exit the app to restore the normal TV view.
+1. Create a Samsung TV certificate profile that includes this TV's DUID; Samsung requires signed WGT packages. Keep the author certificate and password safe for future updates.
+2. Keep the PS5 connected to the same HDMI port and turn it on.
+3. Build and sign this WGT with that certificate profile, then install it on the TV.
+4. Select **Spustiť HDMI test**.
+5. If the PS5 picture appears, select **Zobraziť titulok**.
+6. Check whether the image is full-screen and whether the subtitle is drawn above it.
+7. Check PS5 video information: resolution, HDR status, refresh rate, VRR and ALLM. Compare with the normal HDMI input before the test.
+8. Test a game only after confirming the picture returns normally. Use **Skryť HDMI** or exit the app to restore the normal TV view.
 
 ## Expected outcome
 
