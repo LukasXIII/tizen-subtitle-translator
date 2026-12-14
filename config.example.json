@@ -20,6 +20,7 @@
   "translate": {
     "source": "EN",
     "target": "SK",
-    "endpoint": ""
+    "endpoint": "",
+    "api_key": ""
   }
 }
