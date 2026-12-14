@@ -1,10 +1,10 @@
 # Tizen Subtitle Translator
 
-A live subtitle translator for Tizen-based Samsung TVs. It reads the subtitles in the HDMI/PS5 picture, translates them to Turkish, and draws them over the game. No phone app is needed: a Tizen WGT UI plus a root helper, a screen-capture/OCR/translation runner, and an EFL overlay.
+A live subtitle translator for Tizen-based Samsung TVs. It reads the subtitles in the HDMI/PS5 picture, translates them to Slovak, and draws them over the game. No phone app is needed: a Tizen WGT UI plus a root helper, a screen-capture/OCR/translation runner, and an EFL overlay.
 
 > **Status:** experimental / personal use. Requires root. Not affiliated with Samsung or any game publisher.
 
-> **Naming:** the TV app is called **SubtitleTV**; the repository is `tizen-subtitle-translator`. The subtitle output language is Turkish.
+> **Naming:** the TV app is called **SubtitleTV**; the repository is `tizen-subtitle-translator`. The subtitle output language is Slovak.
 
 ---
 
@@ -14,7 +14,7 @@ A live subtitle translator for Tizen-based Samsung TVs. It reads the subtitles i
 2. Finds and crops the subtitle region (row projection + text-band scoring).
 3. Runs OCR: **Tesseract 5.5** (fast) or an **MNN CRNN** neural model (more accurate).
 4. Translates: **DeepL** (cloud, best quality), **NLLB-200 600M** (local, balanced), or **Argos/OPUS-MT** (local, fastest).
-5. Draws the Turkish line over the game with an EFL notification window (`OverlayProbe`).
+5. Draws the Slovak line over the game with an EFL notification window (`OverlayProbe`).
 6. The TV app (`SubtitleTV`) handles start/stop, region, style, and diagnostics.
 
 ## Features
@@ -24,7 +24,7 @@ A live subtitle translator for Tizen-based Samsung TVs. It reads the subtitles i
 - Top/middle/bottom subtitle placement; size, opacity, colour.
 - Automatic line detection; multi-line support; OCR text cleanup.
 - Auto-restart of crashed OCR workers.
-- Switchable translation backends (DeepL / NLLB / Argos).
+- Switchable translation backends (LibreTranslate / Argos).
 - LAN translation server (Mac/PC) to remove cloud latency.
 - Status API (`ocr_ms`, `tr_ms`, `engine`, `conf`, last OCR/translation).
 
@@ -35,7 +35,7 @@ flowchart LR
     HDMI["PS5 / HDMI"] --> TV["Tizen TV"]
     TV -->|"ppicapture 720x540/576"| Runner["SubtitleRunner<br/>(root)"]
     Runner -->|"crop"| OCR{"Tesseract 5.5<br/>or MNN CRNN"}
-    OCR -->|"EN text"| MT{"DeepL / NLLB-600M / Argos"}
+    OCR -->|"EN text"| MT{"LibreTranslate API / Argos"}
     MT -->|"TR"| Scene["live-scene.json"]
     Scene --> Overlay["EFL OverlayProbe"]
     Overlay --> TV
@@ -121,30 +121,32 @@ tessdata/eng.traineddata
 neural-worker        # MNN CRNN worker
 rec.mnn              # neural OCR model
 rec-keys.txt         # character vocabulary
-deepl-key            # (optional) DeepL API key, mode 600
+(no paid API key required for the LibreTranslate path)
 ```
 
 The C++ sources are in `ocr-workers/`; build steps are in `docs/DEVELOPMENT.md`.
 
-### 5) Local translation (optional, recommended)
+### 5) Translation (LibreTranslate API or local Argos)
 
 ```bash
-bash scripts/install-translation.sh        # Argos en→tr
+# Optional local Argos fallback/server (still free)
+bash scripts/install-translation.sh        # Argos en→sk
 ./translate-env/bin/python servers/translate-server.py     # :18880
-./translate-env/bin/python servers/nllb-server.py          # :18881 (NLLB-600M)
 ```
+
+For LibreTranslate, set `translate.endpoint` to the instance's `/translate` API URL. The runner accepts LibreTranslate's `translatedText` response and does not fall back to paid DeepL.
 
 In the TV config:
 
 ```json
 "translate": {
   "source": "EN",
-  "target": "TR",
+  "target": "SK",
   "endpoint": "http://192.168.1.20:18881/translate"
 }
 ```
 
-If `endpoint` is empty, the runner uses **DeepL**.
+If `endpoint` is empty, translation fails explicitly; no paid service is called.
 
 ### 6) Open the app
 
@@ -165,7 +167,7 @@ File: `/opt/usr/subtitle-ocr/config.json` (example: [`config.example.json`](conf
 | `style.bottom` | Bottom edge of the band (small value = top, e.g. 220) |
 | `style.opacity` | Background opacity (0.2–1.0) |
 | `style.color` | Text colour (`#RRGGBB`) |
-| `translate.endpoint` | Empty = DeepL; set = local `/translate` |
+| `translate.endpoint` | Set to LibreTranslate or compatible local `/translate` endpoint |
 | `translate.source/target` | Language pair |
 
 Details: [`docs/CONFIG.md`](docs/CONFIG.md).
@@ -176,9 +178,9 @@ Details: [`docs/CONFIG.md`](docs/CONFIG.md).
 |---|---|---|---|
 | **Argos / OPUS-MT** | ~30–50 ms | Low | Fastest; literal |
 | **NLLB-200 600M int8** | ~100–165 ms | Good | Balanced; CTranslate2 on a Mac |
-| **DeepL** | ~300–900 ms | Best | API key; cloud |
+| **LibreTranslate** | instance-dependent | Instance-dependent | Free instance or self-hosted; availability varies |
 
-Measured end-to-end: **~0.2–0.3 s** (Argos), **~0.3–0.5 s** (NLLB), **~0.6–1.2 s** (DeepL). OCR and capture are included.
+End-to-end latency must be measured on the selected LibreTranslate instance; local Argos is available as a LAN alternative. OCR and capture contribute additional delay.
 
 > The NLLB-200 model is licensed **CC-BY-NC 4.0** (non-commercial). Check the licence for commercial use.
 
@@ -265,7 +267,7 @@ config.example.json
 - [Tesseract](https://github.com/tesseract-ocr/tesseract) — OCR engine.
 - [Argos Translate](https://github.com/argosopentech/argos-translate) / [OPUS-MT](https://github.com/Helsinki-NLP/OPUS-MT) — local translation.
 - [NLLB-200](https://github.com/facebookresearch/fairseq/tree/nllb) — local translation model.
-- DeepL — cloud translation.
+- LibreTranslate — open-source translation API.
 
 ## License
 
