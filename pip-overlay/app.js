@@ -3,6 +3,9 @@
   var statusEl = document.getElementById("status");
   var startButton = document.getElementById("start");
   var stopButton = document.getElementById("stop");
+  var translateButton = document.getElementById("translate");
+  var originalEl = document.getElementById("original");
+  var translatedEl = document.getElementById("translated");
 
   function setStatus(message) {
     statusEl.textContent = message;
@@ -11,6 +14,24 @@
   function showError(prefix, error) {
     var detail = error && (error.name || error.message) ? (error.name || error.message) : String(error || "Neznáma chyba");
     setStatus(prefix + ": " + detail);
+  }
+
+  function translateDemo() {
+    var sourceText = originalEl.textContent;
+    if (!window.SubtitleTranslator) {
+      setStatus("Prekladový modul sa nenačítal.");
+      return;
+    }
+    translateButton.disabled = true;
+    setStatus("Prekladám anglický text do slovenčiny…");
+    window.SubtitleTranslator.translate(sourceText).then(function (translated) {
+      translatedEl.textContent = translated;
+      setStatus("Online preklad dokončený.");
+    }).catch(function (error) {
+      showError("Online preklad zlyhal", error);
+    }).then(function () {
+      translateButton.disabled = false;
+    });
   }
 
   function getHdmiSource(callback) {
@@ -28,7 +49,6 @@
           setStatus("Samsung nevrátil žiadny dostupný HDMI zdroj.");
           return;
         }
-        // Prefer the HDMI input currently reported as active, otherwise use the first HDMI port.
         var selected = hdmi.filter(function (source) { return source.isConnected !== false; })[0] || hdmi[0];
         callback(selected);
       }, function (error) {
@@ -77,10 +97,11 @@
     }
   }
 
+  translateButton.addEventListener("click", translateDemo);
   startButton.addEventListener("click", start);
   stopButton.addEventListener("click", stop);
   document.addEventListener("visibilitychange", function () {
     if (document.hidden) stop();
   });
-  setStatus("Pripravené. Spusti test tlačidlom.");
+  setStatus("Pripravené. Najprv môžeš otestovať online preklad.");
 }());
