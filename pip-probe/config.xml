@@ -2,7 +2,7 @@
 <widget xmlns="http://www.w3.org/ns/widgets"
         xmlns:tizen="http://tizen.org/ns/widgets"
         id="https://plato.local/pip-probe"
-        version="0.1.0"
+        version="0.1.1"
         viewmodes="maximized">
   <tizen:application id="PlatoPipProbe.probe"
                      package="PlatoPipProbe"
@@ -19,5 +19,4 @@
                  encryption="disable"
                  install-location="auto"
                  hwkey-event="enable"/>
-  <access origin="*" subdomains="true"/>
 </widget>
