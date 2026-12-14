@@ -24,4 +24,5 @@ footer {
   pointer-events: auto;
 }
 button { font-size: 16px; padding: 10px 16px; }
+button:disabled { opacity: .55; }
 small { font-size: 12px; text-shadow: 0 2px 4px #000; }
